@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { supabase } from "@/lib/supabaseClient";
+import { supabase, getSessionSafe } from "@/lib/supabaseClient";
 
 export default function Login() {
   const router = useRouter();
@@ -14,9 +14,9 @@ export default function Login() {
 
   useEffect(() => {
     const checkSession = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
+      const session = await getSessionSafe();
       if (session) {
-        router.push("/");
+        router.replace("/");
       } else {
         setIsCheckingAuth(false);
       }

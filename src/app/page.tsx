@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { supabase } from "@/lib/supabaseClient";
+import { supabase, getSessionSafe } from "@/lib/supabaseClient";
 
 const empresas = [
   { id: "malayca", nombre: "Malayca" },
@@ -20,9 +20,9 @@ export default function Home() {
 
   useEffect(() => {
     const checkSession = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
+      const session = await getSessionSafe();
       if (!session) {
-        router.push("/login");
+        router.replace("/login");
       } else {
         setIsCheckingAuth(false);
       }
