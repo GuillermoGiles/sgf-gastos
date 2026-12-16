@@ -1,4 +1,4 @@
-import { createClient, type Session } from "@supabase/supabase-js";
+import { createClient, isAuthRetryableFetchError, type Session } from "@supabase/supabase-js";
 
 export const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 export const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
@@ -15,27 +15,43 @@ export const supabase = createClient(supabaseUrl, supabaseKey, {
   },
 });
 
-// Obtiene la sesión sin quedar colgado: si tarda más de `timeoutMs` o falla,
-// devuelve null para que la UI pueda redirigir al login en lugar de quedar cargando.
-export const getSessionSafe = async (timeoutMs = 8000): Promise<Session | null> => {
+export type SessionCheck = { session: Session | null; timedOut: boolean };
+
+// Obtiene la sesión sin quedar colgado. Si tarda más de `timeoutMs` devuelve
+// timedOut = true, para que la UI no expulse al usuario sólo por mala conexión.
+export const getSessionSafe = async (timeoutMs = 8000): Promise<SessionCheck> => {
   try {
     const result = await Promise.race([
       supabase.auth.getSession(),
       new Promise<null>((resolve) => setTimeout(() => resolve(null), timeoutMs)),
     ]);
-    if (!result) {
-      console.warn("getSession superó el tiempo de espera");
-      return null;
-    }
+    if (!result) return { session: null, timedOut: true };
     if (result.error) {
+      // Sin conexión: no se sabe si la sesión es válida, no expulsar al usuario.
+      if (isAuthRetryableFetchError(result.error)) return { session: null, timedOut: true };
       console.error("Error al obtener la sesión:", result.error);
-      return null;
+      return { session: null, timedOut: false };
     }
-    return result.data.session;
+    return { session: result.data.session, timedOut: false };
   } catch (err) {
     console.error("Error al obtener la sesión:", err);
-    return null;
+    return { session: null, timedOut: true };
   }
+};
+
+// Lectura instantánea (sin red) de si hay una sesión guardada en el dispositivo.
+export const hasStoredSession = (): boolean => {
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith("sb-") && key.endsWith("-auth-token") && localStorage.getItem(key)) {
+        return true;
+      }
+    }
+  } catch {
+    // localStorage no disponible
+  }
+  return false;
 };
 
 // Mantenemos la función por compatibilidad, pero siempre devuelve el mismo cliente

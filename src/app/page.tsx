@@ -3,32 +3,15 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { supabase, getSessionSafe } from "@/lib/supabaseClient";
+import { supabase } from "@/lib/supabaseClient";
+import { useRequireAuth } from "@/lib/useRequireAuth";
+import { empresas } from "@/lib/empresas";
 
-const empresas = [
-  { id: "malayca", nombre: "Malayca" },
-  { id: "supermercados", nombre: "Supermercados" },
-  { id: "guenther", nombre: "Guenther" },
-  { id: "gral", nombre: "Gral" },
-  { id: "aldo", nombre: "Aldo" },
-];
 
 export default function Home() {
   const router = useRouter();
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
-  const [isCheckingAuth, setIsCheckingAuth] = useState(true);
-
-  useEffect(() => {
-    const checkSession = async () => {
-      const session = await getSessionSafe();
-      if (!session) {
-        router.replace("/login");
-      } else {
-        setIsCheckingAuth(false);
-      }
-    };
-    checkSession();
-  }, [router]);
+  const isAuthReady = useRequireAuth();
 
   useEffect(() => {
     if (showLogoutConfirm) {
@@ -54,7 +37,7 @@ export default function Home() {
     }
   };
 
-  if (isCheckingAuth) {
+  if (!isAuthReady) {
     return (
       <main className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
         <div className="text-gray-500 font-medium animate-pulse">Cargando entorno...</div>

@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { supabase, getSessionSafe } from "@/lib/supabaseClient";
+import { supabase, getSessionSafe, hasStoredSession } from "@/lib/supabaseClient";
 
 export default function Login() {
   const router = useRouter();
@@ -13,15 +13,19 @@ export default function Login() {
   const [isCheckingAuth, setIsCheckingAuth] = useState(true);
 
   useEffect(() => {
-    const checkSession = async () => {
-      const session = await getSessionSafe();
+    // Sin sesión guardada se muestra el formulario al instante.
+    if (!hasStoredSession()) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setIsCheckingAuth(false);
+      return;
+    }
+    getSessionSafe().then(({ session }) => {
       if (session) {
         router.replace("/");
       } else {
         setIsCheckingAuth(false);
       }
-    };
-    checkSession();
+    });
   }, [router]);
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -39,9 +43,9 @@ export default function Login() {
         setErrorMsg("Credenciales incorrectas. Inténtalo de nuevo.");
         setLoading(false);
       } else if (data.user) {
-        router.push("/");
+        router.replace("/");
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Error en login:", err);
       setErrorMsg("Error de conexión al iniciar sesión.");
       setLoading(false);
